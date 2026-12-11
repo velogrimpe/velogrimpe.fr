@@ -138,6 +138,22 @@ function renderNouvellesFalaisesEmail(array $section, string $utm): string
 
   $html = '';
 
+  // Codes département lus en base (le JSON de la section ne les stocke pas).
+  $deptcodes = [];
+  $ids = [];
+  foreach ($section['regions'] ?? [] as $region) {
+    foreach ($region['falaises'] ?? [] as $falaise) {
+      $ids[] = intval($falaise['id']);
+    }
+  }
+  global $mysqli;
+  if ($ids && isset($mysqli)) {
+    $res = $mysqli->query('SELECT falaise_id, falaise_deptcode FROM falaises WHERE falaise_id IN (' . implode(',', array_unique($ids)) . ')');
+    while ($row = $res->fetch_assoc()) {
+      $deptcodes[intval($row['falaise_id'])] = trim($row['falaise_deptcode'] ?? '');
+    }
+  }
+
   if (!empty($section['intro_html'])) {
     $html .= convertHtmlToEmailHtml($section['intro_html'], $utm);
   }
@@ -160,7 +176,12 @@ function renderNouvellesFalaisesEmail(array $section, string $utm): string
     foreach ($region['falaises'] ?? [] as $falaise) {
       $html .= '<p style="' . $liStyle . '">&bull; <a style="' . $astyle . '" href="' . $host . '/falaise.php?falaise_id=' . intval($falaise['id']) . '&' . $utm . '">';
       $html .= htmlspecialchars($falaise['name']);
-      $html .= '</a> par ' . htmlspecialchars($falaise['contributor']) . '</p>';
+      $html .= '</a>';
+      $dept = $deptcodes[intval($falaise['id'])] ?? '';
+      if ($dept !== '') {
+        $html .= ' (' . htmlspecialchars($dept) . ')';
+      }
+      $html .= ' par ' . htmlspecialchars($falaise['contributor']) . '</p>';
     }
   }
 
