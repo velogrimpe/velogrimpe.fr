@@ -46,6 +46,11 @@ $res = $mysqli->query("SELECT id, nom, numero FROM lignes_transport ORDER BY nom
 while ($row = $res->fetch_assoc()) {
   $lignes[] = ["id" => (int) $row["id"], "label" => trim(($row["numero"] ? $row["numero"] . " — " : "") . $row["nom"])];
 }
+
+// GTFS déjà utilisés par des lignes (« Réutiliser un GTFS », regroupés par opérateur et URL côté navigateur)
+$gtfs_lignes = [];
+$res = $mysqli->query("SELECT operateur, numero, nom, gtfs_url FROM lignes_transport WHERE gtfs_url IS NOT NULL AND gtfs_url <> '' ORDER BY nom");
+while ($row = $res->fetch_assoc()) $gtfs_lignes[] = $row;
 ?>
 <!DOCTYPE html>
 <html lang="fr" data-theme="velogrimpe">
@@ -114,10 +119,34 @@ while ($row = $res->fetch_assoc()) {
         <hr class="my-0 grow border-[#2e8b57]" />
       </div>
       <div class="flex flex-col gap-2 bg-base-100 p-4 rounded-lg border border-base-200 shadow-xs not-prose">
-        <label class="form-control" for="gtfs-file">
-          <b class="text-sm">Archive GTFS (.zip)</b>
-          <input class="file-input file-input-sm file-input-primary w-full" type="file" id="gtfs-file"
-            accept=".zip,application/zip" />
+        <label class="form-control" for="gtfs-url">
+          <b class="text-sm">URL du fichier GTFS (.zip)</b>
+          <!-- Grille : le champ, le sélecteur « OU » et le bouton partagent les mêmes colonnes -->
+          <span class="grid items-center gap-x-2 gap-y-2 <?= $gtfs_lignes ? 'grid-cols-[auto_1fr_auto]' : 'grid-cols-[1fr_auto]' ?>">
+            <?php if ($gtfs_lignes): ?>
+              <!-- « OU » cerclé, au milieu, relié par une accolade aux deux champs -->
+              <span class="relative row-span-2 self-stretch w-6" aria-hidden="true">
+                <span class="absolute top-4 bottom-4 left-3 -right-2 rounded-l-md border border-r-0 border-base-content/40"></span>
+                <span class="absolute left-0 top-1/2 -translate-y-1/2 grid size-6 place-items-center rounded-full border border-base-content/40 bg-base-100 text-[0.6rem] font-bold uppercase text-base-content/50">ou</span>
+              </span>
+            <?php endif; ?>
+            <input class="input input-primary input-sm w-full" type="url" id="gtfs-url" autocomplete="off"
+              placeholder="https://www.data.gouv.fr/api/1/datasets/r/…" />
+            <button type="button" id="gtfs-load" class="btn btn-sm btn-primary">Charger</button>
+            <?php if ($gtfs_lignes): ?>
+              <select id="gtfs-reuse" class="select select-sm select-bordered w-full col-start-2" aria-label="Réutiliser un GTFS">
+                <option value="" disabled selected>Réutiliser un GTFS…</option>
+              </select>
+            <?php endif; ?>
+          </span>
+          <script type="application/json" id="gtfs-lignes"><?= json_encode($gtfs_lignes, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?></script>
+          <span class="text-xs opacity-70 mt-1">
+            Utilisez de préférence un <b>lien permanent</b> plutôt que l'adresse d'un fichier daté : il pointe toujours
+            vers la dernière version, et il est conservé sur la ligne pour permettre sa mise à jour. Pour un jeu de données
+            de <a class="link" href="https://transport.data.gouv.fr/datasets" target="_blank" rel="noopener">transport.data.gouv.fr</a>,
+            c'est le lien permanent data.gouv.fr de la ressource (<code>https://www.data.gouv.fr/api/1/datasets/r/…</code>),
+            qui autorise la lecture depuis le navigateur. Fichier de 200 Mo maximum.
+          </span>
         </label>
         <div id="gtfs-error" class="alert alert-error text-sm hidden" role="alert"></div>
         <div id="gtfs-choose" class="hidden flex flex-col gap-2">
