@@ -138,6 +138,8 @@ require_once $_SERVER['DOCUMENT_ROOT'] . '/lib/schema.php';
       <li><a target="_blank" href="/open-data/falaises.geojson">Données falaises (GeoJSON)</a></li>
       <li><a target="_blank" href="/open-data/itineraires-velo.geojson">Itinéraires vélo, tracés complets
           (GeoJSON)</a></li>
+      <li><a target="_blank" href="/open-data/itineraires-pied.geojson">Itinéraires à pied, tracés complets
+          (GeoJSON)</a></li>
       <li><a target="_blank" href="/open-data/arrets.geojson">Arrêts (gares TER/TGV, bus, tram, téléphérique)
           (GeoJSON)</a></li>
       <li><a target="_blank" href="/open-data/lignes.geojson">Lignes de bus / BTT, tracés et arrêts desservis

@@ -283,6 +283,77 @@ foreach ($veloResult as $velo) {
   ];
 }
 
+// Tracés des accès à pied (acces_falaise.type = 'pied'), exportés à part dans
+// itineraires-pied.geojson : ce ne sont pas des itinéraires vélo (le fichier
+// itineraires-velo.geojson reste inchangé pour les consommateurs externes). Même
+// convention de nommage des GPX. Seuls les accès à pied AVEC un GPX exploitable
+// sont exportés : la plupart n'en ont pas (simple lien arrêt → falaise), ce
+// n'est pas une anomalie et on ne les liste donc pas dans le bilan.
+$itinerairesPiedGeojson = [
+  'type' => 'FeatureCollection',
+  'license' => $itinerairesGeojson['license'],
+  'license_note' => $itinerairesGeojson['license_note'],
+  'license_url_cc' => $itinerairesGeojson['license_url_cc'],
+  'license_url_odbl' => $itinerairesGeojson['license_url_odbl'],
+  'attribution' => $itinerairesGeojson['attribution'],
+  'features' => [],
+];
+$piedResult = $mysqli->query("SELECT
+  p.acces_id,
+  p.falaise_id,
+  p.depart_slug,
+  p.arrivee_slug,
+  p.variante_formate,
+  p.km,
+  p.dplus,
+  p.dmoins,
+  p.description,
+  p.lien_openrunner,
+  p.variante,
+  a.nom AS arret_nom,
+  a.commune AS arret_commune,
+  CONCAT(ST_Y(a.loc), ',', ST_X(a.loc)) AS arret_latlng
+  FROM acces_falaise p
+  LEFT JOIN arrets a ON p.arret_id = a.id
+  WHERE p.type = 'pied' AND p.public >= 0
+  ORDER BY p.falaise_id, p.km ASC")->fetch_all(MYSQLI_ASSOC);
+
+foreach ($piedResult as $pied) {
+  $gpxRel = velo_gpx_rel((int) $pied['acces_id'], $pied['depart_slug'], $pied['arrivee_slug'], (string) $pied['variante_formate']);
+  $gpxPath = vg_data_path($gpxRel);
+  $geometry = is_file($gpxPath) ? gpx_to_geometry($gpxPath) : null;
+  if ($geometry === null) {
+    continue;
+  }
+  $props = [
+    'acces_id' => (int) $pied['acces_id'],
+    'falaise_id' => (int) $pied['falaise_id'],
+    'falaise_nom' => $falaiseNomById[$pied['falaise_id']] ?? null,
+    'attribution' => $ATTRIBUTION,
+    'url' => 'https://velogrimpe.fr/falaise.php?falaise_id=' . (int) $pied['falaise_id'],
+    'gpx_url' => VG_BASE . vg_data_url($gpxRel),
+    'distance_km' => $pied['km'] !== null ? round((float) $pied['km'], 1) : null,
+    'denivele_positif' => $pied['dplus'] !== null ? (int) $pied['dplus'] : null,
+    'denivele_negatif' => $pied['dmoins'] !== null ? (int) $pied['dmoins'] : null,
+    'variante' => $pied['variante'],
+    'description' => $pied['description'],
+    'openrunner' => $pied['lien_openrunner'] ?: null,
+  ];
+  if (!empty($pied['arret_nom'])) {
+    $arret = ['nom' => $pied['arret_nom'], 'commune' => $pied['arret_commune']];
+    if (!empty($pied['arret_latlng']) && strpos($pied['arret_latlng'], ',') !== false) {
+      [$alat, $alng] = explode(',', $pied['arret_latlng']);
+      $arret['coordonnees'] = [round((float) $alng, 6), round((float) $alat, 6)];
+    }
+    $props['arret_depart'] = $arret;
+  }
+  $itinerairesPiedGeojson['features'][] = [
+    'type' => 'Feature',
+    'properties' => $props,
+    'geometry' => $geometry,
+  ];
+}
+
 // Pre-load external partner links (oblyk, etc.), grouped by falaise.
 $liensByFalaise = [];
 $liensResult = $mysqli->query("SELECT falaise_id, site, site_url, site_name FROM falaises_liens")->fetch_all(MYSQLI_ASSOC);
@@ -522,6 +593,10 @@ file_put_contents($details_export, json_encode($detailsGeojson, JSON_PRETTY_PRIN
 $itineraires_export = vg_data_path(OPEN_DATA_DIR . '/itineraires-velo.geojson');
 file_put_contents($itineraires_export, json_encode($itinerairesGeojson, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
 
+// Save the on-foot itineraries collection (only accesses with a GPX track)
+$itineraires_pied_export = vg_data_path(OPEN_DATA_DIR . '/itineraires-pied.geojson');
+file_put_contents($itineraires_pied_export, json_encode($itinerairesPiedGeojson, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+
 // Save the unified arrêts collection (remplace l'ancien export gares.geojson)
 $arrets_export = vg_data_path(OPEN_DATA_DIR . '/arrets.geojson');
 file_put_contents($arrets_export, json_encode($arretsGeojson, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
@@ -532,7 +607,7 @@ file_put_contents($lignes_export, json_encode($lignesGeojson, JSON_PRETTY_PRINT 
 
 // Export complet : fusionne les collections en une seule, en taguant
 // chaque feature d'un `vg_type` pour pouvoir les re-filtrer (les géométries sont
-// mélangées : Point pour les falaises, LineString pour les itinéraires, types
+// mélangées : Point pour les falaises, LineString pour les itinéraires vélo et à pied, types
 // variés pour les détails). Les FeatureCollection sources restent disponibles
 // séparément pour les clients qui ne veulent qu'une couche.
 $completGeojson = [
@@ -547,6 +622,7 @@ $completGeojson = [
 $sources = [
   'falaise' => $geojson['features'],
   'itineraire_velo' => $itinerairesGeojson['features'],
+  'itineraire_pied' => $itinerairesPiedGeojson['features'],
   'arret' => $arretsGeojson['features'],
   'ligne' => $lignesGeojson['features'],
   'detail' => $detailsGeojson['features'],
@@ -569,6 +645,7 @@ echo json_encode([
   'itineraires_velo' => count($itinerairesGeojson['features']),
   'itineraires_velo_sans_gpx' => count($gpxSansTrace),
   'itineraires_velo_sans_gpx_details' => $gpxSansTrace,
+  'itineraires_pied' => count($itinerairesPiedGeojson['features']),
   'arrets' => count($arretsGeojson['features']),
   'lignes' => count($lignesGeojson['features']),
   'details' => count($detailsGeojson['features']),

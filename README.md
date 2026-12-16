@@ -252,14 +252,15 @@ Les contenus publiés sur velogrimpe.fr sont diffusés sous les licences suivant
 - **Images** : [CC BY-NC-ND](https://creativecommons.org/licenses/by-nc-nd/4.0/deed.fr) → Utilisation commerciale interdite. Diffusion à l'identique et en citant la source. (sauf licence spécifique précisée par l'auteur dans la légende ou sur l'image)
 - **Données** : [ODbL](https://opendatacommons.org/licenses/odbl/1-0/) et [CC BY-SA](https://creativecommons.org/licenses/by-sa/4.0/deed.fr) → Compatible OpenStreetMap et C2C, permet de réutiliser les données pour enrichir OSM.
 
-Six exports GeoJSON sont disponibles, regénérés quotidiennement au cours de la nuit et exploitables par exemple directement dans [UMAP](https://umap.openstreetmap.fr/) :
+Sept exports GeoJSON sont disponibles, regénérés quotidiennement au cours de la nuit et exploitables par exemple directement dans [UMAP](https://umap.openstreetmap.fr/) :
 
 - [falaises.geojson](https://velogrimpe.fr/open-data/falaises.geojson) : les falaises (points) et, embarqués dans leurs propriétés, leurs itinéraires vélo, liens externes et arrêts de bus.
 - [itineraires-velo.geojson](https://velogrimpe.fr/open-data/itineraires-velo.geojson) : les tracés complets des itinéraires vélo (LineString) reconstruits à partir des fichiers GPX, avec distance, dénivelés et gare de départ. Chaque tracé porte `acces_id` (anciennement `velo_id`, renommé au Lot 8quater : même valeur, c'est aussi le préfixe du fichier GPX) et `a_pied_possible` (vrai pour un tracé de 5 km ou moins). Le champ `a_pied_uniquement` n'existe plus (Lot 8) : les accès à pied sont des liens arrêt → falaise (type `pied` de la table `acces_falaise`), pas des itinéraires.
+- [itineraires-pied.geojson](https://velogrimpe.fr/open-data/itineraires-pied.geojson) : les tracés complets (LineString) des accès à pied (type `pied` de `acces_falaise`, arrêt → falaise) qui ont un fichier GPX, avec distance, dénivelés et arrêt de départ (`arret_depart`). Même structure que `itineraires-velo.geojson` (`acces_id`, `falaise_id`, `gpx_url`…). Les accès à pied sans GPX n'y figurent pas.
 - [arrets.geojson](https://velogrimpe.fr/open-data/arrets.geojson) : les arrêts (points : gares TER/TGV, bus, tram, métro, téléphérique, hors arrêts supprimés), avec commune, code INSEE, codes SNCF/OSM et les lignes qui les desservent (propriété `lignes`, sans géométrie). Remplace l'ancien `gares.geojson`.
 - [lignes.geojson](https://velogrimpe.fr/open-data/lignes.geojson) : les lignes de bus / BTT (géométrie MultiLineString, numéro, opérateur, horaires, couleur) et les ids des arrêts qu'elles desservent (`arret_ids`).
 - [falaises-details.geojson](https://velogrimpe.fr/open-data/falaises-details.geojson) : les détails géométriques agrégés de toutes les falaises (secteurs, parkings, approches…).
-- [complet.geojson](https://velogrimpe.fr/open-data/complet.geojson) : les collections ci-dessus réunies en un seul fichier. Chaque entité porte une propriété `vg_type` (`falaise`, `itineraire_velo`, `arret`, `ligne` ou `detail`) pour pouvoir les re-filtrer.
+- [complet.geojson](https://velogrimpe.fr/open-data/complet.geojson) : les collections ci-dessus réunies en un seul fichier. Chaque entité porte une propriété `vg_type` (`falaise`, `itineraire_velo`, `itineraire_pied`, `arret`, `ligne` ou `detail`) pour pouvoir les re-filtrer.
 
 ## Lignes de transport sur les cartes falaise
 

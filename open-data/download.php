@@ -15,6 +15,7 @@ $exports = [
   'falaises' => 'falaises.geojson',
   'falaises-details' => 'falaises-details.geojson',
   'itineraires-velo' => 'itineraires-velo.geojson',
+  'itineraires-pied' => 'itineraires-pied.geojson',
   'arrets' => 'arrets.geojson',
   'lignes' => 'lignes.geojson',
   'complet' => 'complet.geojson',
