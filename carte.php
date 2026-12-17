@@ -1538,7 +1538,8 @@ $highlight = $_GET['h'] ?? '';
       remonterNoms();
       // Clic sur le tracé : nom de la ligne. Le halo (plus large) sert de zone de clic.
       // Enregistré avant les arrêts : au croisement, la popup de l'arrêt l'emporte.
-      const hoverPopup = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 10, maxWidth: "300px" });
+      // Même habillage que la bulle de survol des arrêts (.vg-gare-popup).
+      const hoverPopup = new maplibregl.Popup({ className: "vg-gare-popup", anchor: "left", closeButton: false, closeOnClick: false, offset: 12, maxWidth: "none" });
       let ligneCliquee = false; // popup de clic ouvert : la bulle de survol reste éteinte jusqu'à la sortie de la ligne
       map.on("click", "lignes-all-halo", (e) => {
         ligneCliquee = true;
@@ -1551,6 +1552,9 @@ $highlight = $_GET['h'] ?? '';
       });
       // Survol : nom de toutes les lignes sous le curseur (dédoublonnées), dans une bulle qui suit la souris.
       map.on("mousemove", "lignes-all-halo", (e) => {
+        // Les marqueurs DOM (arrêts, falaises) vivent dans le conteneur du canvas : leurs événements
+        // remontent à la carte. Curseur sur un marqueur → seule son infobulle s'affiche.
+        if (e.originalEvent?.target?.closest?.(".maplibregl-marker")) { hoverPopup.remove(); return; }
         map.getCanvas().style.cursor = "pointer";
         if (ligneCliquee) return;
         const titres = [...new Set(e.features.map(f => [f.properties.numero, f.properties.nom].filter(Boolean).join(" — ")).filter(Boolean))];
