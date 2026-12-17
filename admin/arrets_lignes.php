@@ -35,11 +35,15 @@ $res = $mysqli->query(
 );
 // Falaises reliées à chaque arrêt (via acces_falaise), pour l'affichage et la recherche.
 $falaises_par_arret = [];
+$falaise_ids_par_arret = []; // mêmes falaises, par id (import GTFS : liens déjà existants, affichés sur sa carte)
 $resF = $mysqli->query(
-  "SELECT DISTINCT af.arret_id, f.falaise_nom FROM acces_falaise af
+  "SELECT DISTINCT af.arret_id, f.falaise_id, f.falaise_nom FROM acces_falaise af
    JOIN falaises f ON f.falaise_id = af.falaise_id ORDER BY f.falaise_nom",
 );
-while ($r = $resF->fetch_assoc()) $falaises_par_arret[(int) $r["arret_id"]][] = $r["falaise_nom"];
+while ($r = $resF->fetch_assoc()) {
+  $falaises_par_arret[(int) $r["arret_id"]][] = $r["falaise_nom"];
+  $falaise_ids_par_arret[(int) $r["arret_id"]][] = (int) $r["falaise_id"];
+}
 // stop_id GTFS mémorisés par arrêt : rapprochement lors de l'import GTFS d'une ligne (AdminLigneGtfsImport.vue)
 $gtfs_refs_par_arret = [];
 $resR = $mysqli->query("SELECT arret_id, ref FROM references_externes WHERE source = 'gtfs' ORDER BY id");
@@ -61,6 +65,7 @@ while ($row = $res->fetch_assoc()) {
     "nb_enfants" => (int) $row["nb_enfants"], // > 0 : arrêt parent
     "position_manuelle" => (bool) $row["position_manuelle"],
     "falaises" => $falaises_par_arret[(int) $row["id"]] ?? [],
+    "falaise_ids" => $falaise_ids_par_arret[(int) $row["id"]] ?? [],
     "gtfsRefs" => $gtfs_refs_par_arret[(int) $row["id"]] ?? [],
   ];
 }

@@ -19,6 +19,7 @@ require_once $_SERVER['DOCUMENT_ROOT'] . '/database/velogrimpe.php';
 require_once $_SERVER['DOCUMENT_ROOT'] . '/lib/lignes_lib.php';
 require_once $_SERVER['DOCUMENT_ROOT'] . '/lib/arrets_lib.php';
 require_once $_SERVER['DOCUMENT_ROOT'] . '/lib/arrets_parents_lib.php';
+require_once $_SERVER['DOCUMENT_ROOT'] . '/lib/velo_lib.php';
 require_once $_SERVER['DOCUMENT_ROOT'] . '/lib/geoplateforme_lib.php';
 require_once $_SERVER['DOCUMENT_ROOT'] . '/lib/edit_logs.php';
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
@@ -107,6 +108,24 @@ foreach (is_array($input['gtfs_refs'] ?? null) ? $input['gtfs_refs'] : [] as $r)
   $r_pos = is_numeric($r_lat) && is_numeric($r_lng) && abs((float) $r_lat) <= 90 && abs((float) $r_lng) <= 180
     ? [(float) $r_lat, (float) $r_lng] : null;
   $gtfs_refs[] = ["arret_id" => $r_arret, "stop_id" => $r_stop, "nom" => trim((string) ($r['nom'] ?? '')) ?: null, "pos" => $r_pos];
+}
+
+// Liens arrêt ↔ falaise créés avec la ligne (accès à pied) : `{falaise_id, arret_id}` pour un arrêt existant de la ligne,
+// ou `{falaise_id, nouvel_arret}` pour un arrêt créé par cet envoi (index dans `nouveaux_arrets`).
+$liens_falaises = [];
+foreach (is_array($input['liens_falaises'] ?? null) ? $input['liens_falaises'] : [] as $l) {
+  $l_falaise = (int) ($l['falaise_id'] ?? 0);
+  $l_arret = (int) ($l['arret_id'] ?? 0);
+  $l_nouvel = isset($l['nouvel_arret']) && is_numeric($l['nouvel_arret']) ? (int) $l['nouvel_arret'] : null;
+  if ($l_falaise <= 0 || ($l_arret > 0) === ($l_nouvel !== null) || ($l_nouvel !== null && ($l_nouvel < 0 || $l_nouvel >= count($nouveaux)))) {
+    http_response_code(400);
+    die(json_encode(["error" => "Lien à une falaise invalide (falaise_id, et arret_id ou nouvel_arret)"]));
+  }
+  if ($l_arret > 0 && !in_array($l_arret, $arret_ids, true)) {
+    http_response_code(400);
+    die(json_encode(["error" => "Arrêt $l_arret non lié à la ligne : lien à la falaise impossible"]));
+  }
+  $liens_falaises[] = ["falaise_id" => $l_falaise, "arret_id" => $l_arret > 0 ? $l_arret : null, "nouvel_arret" => $l_nouvel];
 }
 
 // Commune / code INSEE / code postal des nouveaux arrêts : géocodage inverse
@@ -321,6 +340,24 @@ try {
   }
   $stmt->close();
 
+  // Liens aux falaises : sur la racine de l'arrêt (le parent s'il est regroupé, c'est lui qui porte les accès),
+  // après les regroupements. Un accès déjà existant n'est pas dupliqué ; une falaise inconnue annule tout.
+  $liens_crees = 0;
+  foreach ($liens_falaises as $l) {
+    if (velo_trouver_falaise($mysqli, $l['falaise_id']) === null) {
+      $mysqli->rollback();
+      http_response_code(404);
+      die(json_encode(["error" => "Falaise introuvable : " . $l['falaise_id']]));
+    }
+    $racine_id = $racine($l['arret_id'] ?? $arrets_crees[$l['nouvel_arret']]);
+    if (acces_pied_lier($mysqli, $racine_id, $l['falaise_id'], $contrib, $contrib_mail)) {
+      $liens_crees++;
+      $arret_nom = $mysqli->query("SELECT nom FROM arrets WHERE id = $racine_id")->fetch_assoc()['nom'];
+      $falaise_nom = velo_trouver_falaise($mysqli, $l['falaise_id'])['falaise_nom'];
+      logChanges($contrib, $contrib_mail, "insert", "acces_falaise", $racine_id, $l['falaise_id'], ["Arrêt" => $arret_nom, "Falaise" => $falaise_nom, "Lien" => "lié (import GTFS, ligne #$ligne_id)"]);
+    }
+  }
+
   // Log dans la transaction (même connexion) : annulé avec elle en cas d'échec
   $arrets_lies_apres = $arret_ids;
   sort($arrets_lies_apres);
@@ -332,7 +369,7 @@ try {
     $ligne_existait ? $ancienne_ligne + ["Arrêts liés" => implode(', ', $arrets_lies_avant)] : []
   );
   $mysqli->commit();
-  echo json_encode(["success" => true, "ligne_id" => $ligne_id, "arrets_crees" => $arrets_crees, "parents" => array_values(array_unique($parents_crees))]);
+  echo json_encode(["success" => true, "ligne_id" => $ligne_id, "arrets_crees" => $arrets_crees, "parents" => array_values(array_unique($parents_crees)), "liens_crees" => $liens_crees]);
   $mail_ligne = !$ligne_existait;
 } catch (ArretFusionException $e) {
   $mysqli->rollback();

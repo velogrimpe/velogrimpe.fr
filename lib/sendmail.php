@@ -16,14 +16,20 @@ require_once $_SERVER['DOCUMENT_ROOT'] . '/lib/paths.php';
  */
 function sendMail($data)
 {
-  // tests/api/bootstrap.php pose ce marqueur le temps de la suite PHPUnit,
-  // pour ne pas envoyer de vrais mails (ni faire l'appel réseau) à chaque
-  // test qui passe par add_arret.php / add_velo.php / link_arret_falaise.php...
+  // Les suites de tests posent un marqueur le temps de leur exécution, pour ne
+  // pas envoyer de vrais mails (ni faire l'appel réseau) à chaque test qui passe
+  // par add_ligne.php / add_arret.php / add_velo.php... :
+  //   - PHPUnit    : tests/api/bootstrap.php   → tmp/phpunit-disable-mail.flag
+  //   - Playwright : tests/e2e/global-setup.ts → tmp/e2e-disable-mail.flag
+  // Un marqueur par suite : si les deux tournent en même temps, la fin de l'une
+  // ne rétablit pas le mail pour l'autre.
   // Fichier plutôt qu'un en-tête HTTP : un en-tête serait un signal
   // falsifiable par n'importe quel client, un fichier ne l'est pas.
-  if (vg_data_exists('tmp/phpunit-disable-mail.flag')) {
-    error_log('[sendMail] envoi ignoré (mode test PHPUnit) : to=' . (is_array($data['to'] ?? null) ? implode(',', $data['to']) : ($data['to'] ?? '?')));
-    return true;
+  foreach (['tmp/phpunit-disable-mail.flag', 'tmp/e2e-disable-mail.flag'] as $flag) {
+    if (vg_data_exists($flag)) {
+      error_log('[sendMail] envoi ignoré (mode test) : to=' . (is_array($data['to'] ?? null) ? implode(',', $data['to']) : ($data['to'] ?? '?')));
+      return true;
+    }
   }
 
   $config = require $_SERVER['DOCUMENT_ROOT'] . '/../config.php';
