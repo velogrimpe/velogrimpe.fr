@@ -265,40 +265,6 @@ $pageData = [
     </form>
   </dialog>
 
-  <!-- Modifier les infos de base d'une ligne (api/update_ligne.php) ; le tracé et les arrêts se mettent à jour par « Import GTFS » -->
-  <dialog id="dlg-ligne" class="modal">
-    <form class="modal-box max-w-2xl flex flex-col gap-3" method="dialog" id="form-ligne">
-      <h3 class="font-bold text-lg">Modifier la ligne <span id="dlg-ligne-id" class="opacity-60"></span></h3>
-      <label class="form-control">
-        <b class="text-sm">Nom officiel</b>
-        <input id="ligne-nom" class="input input-sm input-primary w-full" type="text" required autocomplete="off" />
-      </label>
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
-        <label class="form-control"><b class="text-sm">Numéro</b>
-          <input id="ligne-numero" class="input input-sm input-primary w-full" type="text" maxlength="64" autocomplete="off" /></label>
-        <label class="form-control"><b class="text-sm">Couleur (CSS)</b>
-          <input id="ligne-couleur" class="input input-sm input-primary w-full" type="text" maxlength="64" placeholder="#123456, gold…" autocomplete="off" /></label>
-        <label class="form-control"><b class="text-sm">Référence officielle</b>
-          <input id="ligne-ref" class="input input-sm input-primary w-full" type="text" autocomplete="off" /></label>
-      </div>
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
-        <label class="form-control"><b class="text-sm">Opérateur</b>
-          <input id="ligne-operateur" class="input input-sm input-primary w-full" type="text" maxlength="64" autocomplete="off" /></label>
-        <label class="form-control"><b class="text-sm">Site de l'opérateur</b>
-          <input id="ligne-operateur_url" class="input input-sm input-primary w-full" type="url" autocomplete="off" /></label>
-      </div>
-      <label class="form-control"><b class="text-sm">Horaires (URL)</b>
-        <input id="ligne-horaire_url" class="input input-sm input-primary w-full" type="url" autocomplete="off" /></label>
-      <label class="form-control"><b class="text-sm">Fichier GTFS (URL)</b>
-        <input id="ligne-gtfs_url" class="input input-sm input-primary w-full" type="url" autocomplete="off" /></label>
-      <div id="ligne-error" class="alert alert-error text-sm hidden" role="alert"></div>
-      <div class="modal-action mt-0">
-        <button type="button" class="btn btn-sm" data-dialog-close>Annuler</button>
-        <button type="submit" class="btn btn-sm btn-primary">Valider</button>
-      </div>
-    </form>
-  </dialog>
-
   <!-- Import GTFS d'une ligne (Vue : frontend/src/components/admin/AdminLigneGtfsImport.vue) -->
   <div id="vue-gtfs-import"></div>
   <?php include $_SERVER['DOCUMENT_ROOT'] . "/components/admin-layout-close.php"; ?>

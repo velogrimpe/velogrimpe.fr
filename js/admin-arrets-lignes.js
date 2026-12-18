@@ -135,7 +135,6 @@ const ligneActions = (l, { liste = false } = {}) =>
   toolbar(
   (liste ? iconBtn("map-pin", "Voir sur la carte", "btn-outline", `data-show-ligne="${l.id}"`) : "") +
   iconBtn("pencil", "Modifier", "btn-outline", `data-edit-ligne="${l.id}"`) +
-  iconBtn("file-upload", "Import GTFS (tracé et arrêts)", "btn-outline", `data-gtfs-ligne="${l.id}"`) +
   iconBtn("trash", "Supprimer la ligne", "btn-error btn-outline", `data-delete-ligne="${l.id}"`));
 const ligneVisible = (l) =>
   !state.q ||
@@ -392,25 +391,6 @@ const openArretDialog = setupEditDialog({
     const types = [...document.querySelectorAll("#arret-types input:checked")].map((c) => c.value);
     if (!types.length) throw new Error("Cochez au moins une modalité.");
     await callAdmin("/api/update_arret.php", { arret_id: editedArret.id, nom: $("arret-nom").value, types });
-  },
-});
-
-const LIGNE_FIELDS = ["nom", "numero", "couleur", "ref", "operateur", "operateur_url", "horaire_url", "gtfs_url"];
-let editedLigne = null;
-const openLigneDialog = setupEditDialog({
-  dialog: "dlg-ligne",
-  form: "form-ligne",
-  error: "ligne-error",
-  fill(l) {
-    editedLigne = l;
-    $("dlg-ligne-id").textContent = `#${l.id}`;
-    LIGNE_FIELDS.forEach((f) => ($(`ligne-${f}`).value = l[f] ?? ""));
-  },
-  async submit() {
-    await callAdmin("/api/update_ligne.php", {
-      ligne_id: editedLigne.id,
-      ...Object.fromEntries(LIGNE_FIELDS.map((f) => [f, $(`ligne-${f}`).value])),
-    });
   },
 });
 
@@ -1409,13 +1389,12 @@ document.addEventListener("click", (e) => {
   if (dt) detachArret(Number(dt.dataset.detachArret));
   const ea = e.target.closest("[data-edit-arret]");
   if (ea) openArretDialog(arrets.find((x) => x.id === Number(ea.dataset.editArret)));
-  const el = e.target.closest("[data-edit-ligne]");
-  if (el) openLigneDialog(lignes.find((x) => x.id === Number(el.dataset.editLigne)));
-  const gi = e.target.closest("[data-gtfs-ligne]");
-  if (gi)
-    document.dispatchEvent(
-      new CustomEvent("velogrimpe:gtfs-import-open", { detail: { ligneId: gi.dataset.gtfsLigne === "new" ? null : Number(gi.dataset.gtfsLigne) } }),
-    );
+  // « Modifier » (ligne) et « + » (création) ouvrent le formulaire GTFS (GTFS de la ligne chargé, ligne sélectionnée)
+  const gi = e.target.closest("[data-gtfs-ligne], [data-edit-ligne]");
+  if (gi) {
+    const id = gi.dataset.gtfsLigne ?? gi.dataset.editLigne;
+    document.dispatchEvent(new CustomEvent("velogrimpe:gtfs-import-open", { detail: { ligneId: id === "new" ? null : Number(id) } }));
+  }
   const um = e.target.closest("[data-unmerge-arret]");
   if (um) unmergeArret(Number(um.dataset.unmergeArret));
   const ap = e.target.closest("[data-auto-position]");
