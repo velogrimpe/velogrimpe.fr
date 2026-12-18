@@ -28,12 +28,16 @@ function sendEvent($pageUrl, $userId, $source, $event = "pageviews", $userAgent 
     $uaHeader = "User-Agent: $ua\r\n";
   }
 
-  // Fire-and-forget : on ouvre la connexion, on pousse la requête puis on coupe
-  // sans lire la réponse. Le rendu de page / le téléchargement n'attend donc
-  // jamais le traitement de l'analytics (ni un éventuel timeout si le service
-  // est lent ou indisponible). Le timeout de connexion (1s) borne le pire cas.
+  // On ouvre la connexion, on pousse la requête, puis on attend (au plus 1s)
+  // la ligne de statut avant de couper. Ne pas fermer juste après fwrite : le
+  // reverse proxy (Caddy) annule la requête vers l'API quand le client part
+  // avant la réponse, et l'événement est alors perdu sans aucune erreur (vu le
+  // 9/12/2026, après la migration de couble.eu). La réponse est quasi immédiate
+  // (~50 ms) ; les timeouts (connexion 1s, lecture 1s) bornent le pire cas, et
+  // un échec est loggé dans le error_log PHP au lieu d'être silencieux.
   $fp = @fsockopen("ssl://" . $host, 443, $errno, $errstr, 1);
   if (!$fp) {
+    error_log("sendEvent: connexion à $host impossible ($errno $errstr)");
     return;
   }
   $request = "POST $path HTTP/1.1\r\n"
@@ -46,5 +50,9 @@ function sendEvent($pageUrl, $userId, $source, $event = "pageviews", $userAgent 
     . $payload;
   stream_set_timeout($fp, 1);
   fwrite($fp, $request);
+  $status = fgets($fp);
   fclose($fp);
+  if ($status === false || !preg_match('#^HTTP/\S+ 2\d\d#', $status)) {
+    error_log("sendEvent: réponse inattendue de $host pour '$event' : " . trim((string) $status));
+  }
 }
